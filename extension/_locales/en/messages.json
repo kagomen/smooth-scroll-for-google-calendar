@@ -1,0 +1,26 @@
+{
+  "description": {
+    "message": "Scroll Google Calendar’s 4-week view one week at a time across months. Click the icon to switch it off. Unofficial extension."
+  },
+  "enabledTitle": {
+    "message": "On (click to turn off)"
+  },
+  "disabledTitle": {
+    "message": "Off (click to turn on)"
+  },
+  "toggleFailed": {
+    "message": "Could not switch modes. Click the icon to try again."
+  },
+  "miniMissing": {
+    "message": "Open the mini calendar using ☰ at the top left. If it is open, its dates could not be read."
+  },
+  "dateMissing": {
+    "message": "Could not find the date. Return the mini calendar to the month shown in the main view."
+  },
+  "moveFailed": {
+    "message": "Could not confirm the new date. Select 4 weeks again at the top right."
+  },
+  "refreshFailed": {
+    "message": "Could not update the view. Reload Google Calendar."
+  }
+}

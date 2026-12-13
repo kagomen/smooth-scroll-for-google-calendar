@@ -1,0 +1,55 @@
+/* Limit suppression to the calendar canvas during a wheel step. Keep tiny
+   durations so Calendar's own transitionend handlers can still clean up. */
+html[data-ws-move] :is(main,[role="main"]),
+html[data-ws-move] :is(main,[role="main"]) * {
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+[data-ws-viewport] * {pointer-events:none!important;animation:none!important;transition:none!important;caret-color:transparent!important}
+
+/* A single stationary copy paints the complete weekday line. */
+[data-ws-track] [role="columnheader"],
+[data-ws-track] [role="columnheader"] * { visibility:hidden !important; }
+[data-ws-fixed] [role="gridcell"] {visibility:hidden !important;}
+:is(main,[role="main"],[data-ws-viewport]) [data-ws-adjacent] {
+  opacity:.34 !important;
+}
+
+/* Paint the separator without changing the height of Calendar's rows. */
+[data-ws-rule="static"] { position:relative; }
+[data-ws-rule]::after {
+  content:"";
+  position:absolute;
+  inset-inline:0;
+  top:calc(var(--ws-weekday-height) - 1px);
+  border-bottom:1px solid color-mix(in srgb,currentColor 19%,transparent);
+  pointer-events:none;
+  z-index:2;
+}
+[data-ws-track] [data-ws-rule]::after { content:none; }
+
+/* Suppress the outer focus halo only on wheel-driven mini-calendar dates.
+   A direct click or keypress restores the normal focus indicator first. */
+[data-ws-mini-wheel] :is(button,[role="button"]):is(:focus-within,[aria-pressed="true"]) {
+  outline:none !important;
+  clip-path:circle(closest-side) !important;
+}
+
+/* Also cover the old grid snapshot while focus moves between calendars. */
+html[data-ws-wheel-nav] :is(main,[role="main"],[data-ws-viewport])
+  :is([role="columnheader"],[role="columnheader"] *) {
+  outline:none !important;
+  box-shadow:none !important;
+}
+html[data-ws-wheel-nav] :is(main,[role="main"],[data-ws-viewport])
+  :is([role="columnheader"],[role="columnheader"] *)::before,
+html[data-ws-wheel-nav] :is(main,[role="main"],[data-ws-viewport])
+  :is([role="columnheader"],[role="columnheader"] *)::after {
+  outline-color:transparent !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+}
