@@ -24,4 +24,4 @@ Load the `extension` directory as an unpacked extension at `chrome://extensions/
 
 ## Privacy
 
-The extension processes the visible grid locally for animations. Only the on/off preference is stored in chrome.storage.local. [Privacy policy / プライバシーポリシー](https://kagomen.github.io/smooth-scroll-privacy/)
+The extension processes the visible grid locally for animations. Only the on/off preference is stored in chrome.storage.local. [Privacy policy / プライバシーポリシー](https://kagomen.github.io/smooth-scroll-for-google-calendar/)
