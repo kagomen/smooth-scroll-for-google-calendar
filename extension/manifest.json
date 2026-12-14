@@ -27,43 +27,17 @@
     "default_title": "Smooth Scroll for Google Calendar",
     "default_icon": {
       "16": "icons/on16.png",
-      "19": "icons/on19.png",
-      "20": "icons/on20.png",
-      "22": "icons/on22.png",
-      "24": "icons/on24.png",
-      "28": "icons/on28.png",
-      "30": "icons/on30.png",
       "32": "icons/on32.png",
-      "36": "icons/on36.png",
-      "40": "icons/on40.png",
       "48": "icons/on48.png",
-      "56": "icons/on56.png",
-      "60": "icons/on60.png",
-      "64": "icons/on64.png",
-      "96": "icons/on96.png",
-      "128": "icons/on128.png",
-      "256": "icons/on256.png"
+      "128": "icons/on128.png"
     }
   },
   "short_name": "Smooth Scroll",
   "icons": {
     "16": "icons/on16.png",
-    "19": "icons/on19.png",
-    "20": "icons/on20.png",
-    "22": "icons/on22.png",
-    "24": "icons/on24.png",
-    "28": "icons/on28.png",
-    "30": "icons/on30.png",
     "32": "icons/on32.png",
-    "36": "icons/on36.png",
-    "40": "icons/on40.png",
     "48": "icons/on48.png",
-    "56": "icons/on56.png",
-    "60": "icons/on60.png",
-    "64": "icons/on64.png",
-    "96": "icons/on96.png",
-    "128": "icons/on128.png",
-    "256": "icons/on256.png"
+    "128": "icons/on128.png"
   },
   "default_locale": "en"
 }

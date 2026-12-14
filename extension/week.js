@@ -1,9 +1,13 @@
-/* WeekScroll. Uses the native mini calendar. Only the on/off state
-   is saved locally. No Google API, analytics,
-   synthetic keyboard shortcuts, or full-page URL navigation. */
+/* Smooth Scroll for Google Calendar. Uses the native mini calendar. Only
+   the on/off state is saved locally. No Google API, analytics, synthetic
+   keyboard shortcuts, or full-page URL navigation. */
 (() => {
   'use strict';
-  const DAY=86400000, WEEK=7*DAY;
+  const DAY=86400000, WEEK=7*DAY, MAIN='main,[role=main]';
+  const findMain=()=>document.querySelector(MAIN);
+  const liveMain=main=>main.isConnected ? main : findMain();
+  const delay=ms=>new Promise(r=>setTimeout(r,ms));
+  const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
   const visible=el=>!!el && el.getClientRects().length && el.getBoundingClientRect().width>2 &&
     getComputedStyle(el).visibility!=='hidden';
   const norm=s=>(s||'').normalize('NFKC').trim().replace(/\s+/g,' ');
@@ -43,11 +47,14 @@
     const list=[...dates].sort((a,b)=>a-b);
     return list.every((v,i)=>v===list[0]+i*DAY)?list[0]:null;
   }
+  // "5", "5日", "9月 1日" or "Sep 1". 0 when the text is not a day number.
+  function dateNumber(s) {
+    const m=/^(?:\d{1,2}月\s*|[A-Za-z]{3,9}\.?\s+)?(\d{1,2})日?$/.exec(norm(s));
+    return m?+m[1]:0;
+  }
   function dayNumber(b) {
-    const text=norm(b.textContent);
-    const m=text.match(/^(?:\d{1,2}月\s*|[A-Za-z]{3,9}\.?\s+)?(\d{1,2})日?$/) ||
-      label(b).match(/(?:^|月\s*)(\d{1,2})日/) || label(b).match(/^(?:[a-z]+ )?(\d{1,2}),/i);
-    return m?Number(m[1]):null;
+    const m=label(b).match(/(?:^|月\s*)(\d{1,2})日/) || label(b).match(/^(?:[a-z]+ )?(\d{1,2}),/i);
+    return dateNumber(b.textContent) || (m?+m[1]:null);
   }
   function mini(main) {
     for(const grid of document.querySelectorAll('[role=grid][aria-label],table[aria-label]')) {
@@ -68,7 +75,6 @@
     }
     return null;
   }
-  const delay=ms=>new Promise(r=>setTimeout(r,ms));
   function navButton(cal,dir,main) {
     const re=dir>0?/^(?:翌月|次の月|次月|next month)$/i:/^(?:前月|前の月|previous month)$/i;
     const pos=cal.grid.getBoundingClientRect();
@@ -93,7 +99,7 @@
   const block='[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[aria-modal=true],dialog[open]';
   const unsafe=()=>document.activeElement?.matches(edit)||[...document.querySelectorAll(block)].some(visible);
   function canvas(main) {
-    const host=main.isConnected ? main : document.querySelector('main,[role=main]');
+    const host=liveMain(main);
     if(!host)return null;
     const parent=host.getBoundingClientRect();
     const choices=[...host.querySelectorAll('[role=grid]')].filter(g=>
@@ -103,8 +109,8 @@
                                 Math.abs(b.getBoundingClientRect().left-parent.left))[0] || host;
   }
   function finishSideways(main) {
-    const host=main.isConnected ? main : document.querySelector('main,[role=main]');
-    for (const a of host?.getAnimations?.({subtree:true}) || []) {
+    const host=liveMain(main);
+    for (const a of host?.getAnimations({subtree:true}) || []) {
       try {
         const el=a.effect?.target;
         if(!el || a.playState!=='running' || el.offsetWidth<host.clientWidth*.5 ||
@@ -116,14 +122,21 @@
   }
   // Only keep a local, inert visual copy during the motion. Never copy input
   // widgets, external resources, app controllers or live Google event handlers.
+  // The week rows of a grid from top to bottom, without the weekday row.
+  const weekRows=(grid,box,count)=>[...grid.querySelectorAll('[role=row]')].map(e=>e.getBoundingClientRect())
+    .filter(r=>r.width>box.width*.65 && r.height>box.height/(count*1.7))
+    .sort((a,b)=>a.top-b.top);
+  function textRect(node) {
+    const range=document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect();
+  }
   function measure(main, count) {
     const grid=canvas(main);
-    if(!grid || !grid.cloneNode)return null;
+    if(!grid)return null;
     const box=grid.getBoundingClientRect();
     if(box.height<160 || box.width<220)return null;
-    const lines=[...grid.querySelectorAll('[role="row"]')].map(e=>e.getBoundingClientRect())
-      .filter(r=>r.width>box.width*.65 && r.height>box.height/(count*1.7))
-      .sort((a,b)=>a.top-b.top);
+    const lines=weekRows(grid,box,count);
     let head=0, step=box.height/count;
     if(lines.length===count) {
       head=Math.max(0,lines[0].top-box.top);
@@ -150,20 +163,10 @@
     }
     return {at,first:at*2>=days.length};
   }
-  function dateNumber(s) {
-    const text=norm(s);
-    const m=/^(?:\d{1,2}月\s*|[A-Za-z]{3,9}\.?\s+)?(\d{1,2})日?$/.exec(text);
-    return m?+m[1]:0;
-  }
   function dateLabels(grid,count){
     const base=grid.getBoundingClientRect();
     if(base.width<180||base.height<130)return [];
-    const rows=[...grid.querySelectorAll('[role=row]')].map(el=>{
-      const {top,left,width,height}=el.getBoundingClientRect();
-      return {top,left,width,height};
-    })
-      .filter(r=>r.height>base.height/(count*1.7) && r.width>base.width*.65)
-      .sort((a,b)=>a.top-b.top);
+    const rows=weekRows(grid,base,count);
     if(rows.length!==count)return [];
     const cols=7;
     const out=Array(count*cols).fill(null);
@@ -171,9 +174,7 @@
     for(let t=walk.nextNode();t;t=walk.nextNode()){
       const el=t.parentElement;
       if(!el||!dateNumber(t.data)||el.closest('[role=columnheader],[role=dialog],[draggable=true],input,textarea'))continue;
-      const range=document.createRange();
-      range.selectNodeContents(t);
-      const box=range.getBoundingClientRect();
+      const box=textRect(t);
       if(box.width<2 || box.height<6 || box.height>40)continue;
       const cy=box.top+box.height/2, cx=box.left+box.width/2;
       const row=rows.findIndex(r=>cy>=r.top-1 && cy<r.top+Math.min(35,r.height*.55));
@@ -196,17 +197,15 @@
   function clearTones(root){
     root.querySelectorAll('['+toneAttr+']').forEach(el=>el.removeAttribute(toneAttr));
   }
-  function markDates(grid,count,arrival,dir,snapshot,expected){
-    if(!grid?.querySelectorAll || typeof NodeFilter==='undefined')return;
-    const labels=dateLabels(grid,count);
-    const split=monthSplit(labels.map(o=>o.n));
+  // Dim the dates of the neighboring month. `snapshot` receives what was
+  // read, and `expected` rejects a grid that still shows other dates.
+  function markDates(grid,count,snapshot,expected,arrival,dir){
+    const labels=dateLabels(grid,count), days=labels.map(o=>o.n);
+    const split=monthSplit(days);
     // A partial render is not evidence that the month boundary disappeared.
-    if(!split){if(!snapshot)clearTones(grid);return;}
-    if(snapshot && snapshot!==true){
-      snapshot.days=labels.map(o=>o.n);
-      snapshot.labels=labels;
-      if(expected && !snapshot.days.every((d,i)=>d===expected.days[i]))return;
-    }
+    if(!split)return;
+    if(snapshot){snapshot.days=days;snapshot.labels=labels;}
+    if(expected && !days.every((d,i)=>d===expected.days[i]))return;
     // Match the first shared day to the destination, so all visible weeks
     // change tone together while the two grids are sliding vertically.
     if(arrival){
@@ -250,7 +249,7 @@
   function refreshTones(){
     toneFrame=0;
     if(!enabled||overlay)return;
-    const main=document.querySelector('main,[role=main]');
+    const main=findMain();
     if(!main){updateRule(null);return;}
     if(!route()){
       updateRule(null);
@@ -261,7 +260,7 @@
     updateRule(m);
     // A late Calendar mutation can temporarily remove a date label. Leave
     // the current tint in place until the next complete layout is available.
-    if(m && markDates(m.grid,count,null,0,true)){partialFrames=0;return;}
+    if(m && markDates(m.grid,count)){partialFrames=0;return;}
     if(++partialFrames<=3){queueTones();return;}
     clearTones(main);
   }
@@ -270,15 +269,11 @@
   }
   function observeDates(){
     if(!enabled||observer)return;
-    if(!document.documentElement){
-      document.addEventListener('DOMContentLoaded',observeDates,{once:true});
-      return;
-    }
     observer=new MutationObserver(changes=>{
       for(const c of changes){
         const el=c.target.nodeType===1?c.target:c.target.parentElement;
-        if(el?.closest('main,[role=main],title') || [...c.addedNodes].some(n=>n.nodeType===1&&
-          (n.matches('main,[role=main]')||n.querySelector('main,[role=main]')))){
+        if(el?.closest(MAIN+',title') || [...c.addedNodes].some(n=>n.nodeType===1&&
+          (n.matches(MAIN)||n.querySelector(MAIN)))){
           queueTones();break;
         }
       }
@@ -287,7 +282,7 @@
     addEventListener('resize',queueTones);
     addEventListener('pageshow',queueTones);
     addEventListener('popstate',queueTones);
-    document.fonts?.ready.then(queueTones);
+    document.fonts.ready.then(queueTones);
     queueTones();
   }
   // The logical row boundary can be above the painted bottom of Japanese
@@ -299,9 +294,7 @@
       const walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
       for(let t=walker.nextNode();t;t=walker.nextNode()){
         if(!t.data.trim())continue;
-        const text=document.createRange();
-        text.selectNodeContents(t);
-        const r=text.getBoundingClientRect();
+        const r=textRect(t);
         if(r.width>1 && r.height>5 && r.top<box.top+head+3)
           lower=Math.max(lower,r.bottom-box.top);
       }
@@ -353,10 +346,9 @@
     const panel=document.createElement('div'), bg=surface(m.grid);
     panel.setAttribute('data-ws-viewport','');
     panel.setAttribute('aria-hidden','true');
-    const origin=getComputedStyle(m.grid);
     Object.assign(panel.style,{position:'fixed',left:box.left+'px',top:box.top+'px',width:box.width+'px',
       height:box.height+'px',overflow:'hidden',background:bg,zIndex:'2147483600',isolation:'isolate',
-      borderRadius:origin.borderRadius,contain:'strict',pointerEvents:'auto',userSelect:'none'});
+      borderRadius:getComputedStyle(m.grid).borderRadius,contain:'strict',pointerEvents:'auto',userSelect:'none'});
     const frame=(top,height)=>{
       const f=document.createElement('div');
       f.inert=true;
@@ -370,7 +362,7 @@
     old.setAttribute('data-ws-fixed','');
     old.style.zIndex='3';
     old.style.clipPath='inset(0)';
-    copyGrid(m,old);
+    const sheet=copyGrid(m,old).cloneNode(true);
     // Keep the header in place. The scrolling part starts just below it.
     const track=frame(head,box.height-head);
     track.setAttribute('data-ws-track','');
@@ -379,8 +371,6 @@
     const strip=document.createElement('div');
     Object.assign(strip.style,{position:'absolute',inset:'0',willChange:'transform',pointerEvents:'none',background:bg});
     track.append(strip);
-    const original=old.firstElementChild;
-    const sheet=original.cloneNode(true);
     sheet.style.top=-head+'px';
     sheet.style.clipPath='inset('+head+'px 0 0 0)';
     strip.append(sheet);
@@ -391,7 +381,7 @@
     const edgeIndex=dir>0?rows-1:0;
     const before=expected && monthSplit(m.days);
     const flipped=expected && monthChanged(before,expected,dir);
-    function incoming(n,dir,arrival){
+    function incoming(n,arrival){
       // On a single wheel step the whole destination already has its
       // final date colors. Slide it once, without re-tagging moving text.
       if(staged && arrival){
@@ -401,7 +391,7 @@
         destination.style.top=-n.head+'px';
         return;
       }
-      if(arrival && (!expected || flipped))markDates(sheet,rows,arrival,dir,true);
+      if(arrival && (!expected || flipped))markDates(sheet,rows,null,null,arrival,dir);
       const incomingCopy=copyGrid(n,edge);
       incomingCopy.style.top=-(n.head+n.step*edgeIndex)+'px';
     }
@@ -414,7 +404,7 @@
   const weeks=()=>+(norm(document.title).match(/([234])\s*(?:週間?|weeks?)/i)?.[1]||4);
   function clearLayer(){
     overlay?.panel.remove();overlay=null;
-    document.documentElement?.removeAttribute('data-ws-move');
+    document.documentElement.removeAttribute('data-ws-move');
   }
   function abortMotion(){
     ++epoch;pending=0;clearLayer();
@@ -423,22 +413,16 @@
   // Calendar keep its own selection, focus handling and month transition.
   let wheelGrid=null;
   function restoreMini(){
-    wheelGrid?.removeAttribute?.('data-ws-mini-wheel');
+    wheelGrid?.removeAttribute('data-ws-mini-wheel');
     wheelGrid=null;
-    document.documentElement?.removeAttribute('data-ws-wheel-nav');
+    document.documentElement.removeAttribute('data-ws-wheel-nav');
   }
   function markMini(grid){
     if(!grid||wheelGrid===grid)return;
     restoreMini();
     wheelGrid=grid;
     grid.setAttribute('data-ws-mini-wheel','');
-    document.documentElement?.setAttribute('data-ws-wheel-nav','');
-  }
-  function followMiniFocus(event){
-    if(!wheelGrid||!active||!enabled||wheelGrid.contains(event.target))return;
-    const grid=event.target.closest?.('[role=grid][aria-label],table[aria-label]');
-    if(grid && grid.getBoundingClientRect().width<=420 && monthLabel(label(grid))!==null)
-      markMini(grid);
+    document.documentElement.setAttribute('data-ws-wheel-nav','');
   }
   // When the mini calendar swaps months, Calendar can transfer focus to
   // the first weekday (or its grid with an active descendant). Relinquish
@@ -446,18 +430,23 @@
   function releaseWeekday(){
     if(!enabled||!wheelGrid)return;
     const el=document.activeElement;
-    if(!el?.closest?.('main,[role=main]')||el.closest(edit+','+block))return;
+    if(!el?.closest(MAIN)||el.closest(edit+','+block))return;
     const header=el.closest('[role=columnheader]');
     const grid=el.matches('[role=grid]')?el:null;
     const id=grid?.getAttribute('aria-activedescendant');
     if(header || (grid && (!id || document.getElementById(id)?.closest('[role=columnheader]'))))
       el.blur();
   }
-  addEventListener('focusin',()=>{
-    if(enabled && wheelGrid)queueMicrotask(releaseWeekday);
+  addEventListener('focusin',e=>{
+    if(!enabled||!wheelGrid)return;
+    queueMicrotask(releaseWeekday);
+    // Follow the mini calendar when Calendar replaces it with the next month.
+    if(!active||wheelGrid.contains(e.target))return;
+    const grid=e.target.closest('[role=grid][aria-label],table[aria-label]');
+    if(grid && grid.getBoundingClientRect().width<=420 && monthLabel(label(grid))!==null)
+      markMini(grid);
   },true);
   for(const evt of ['pointerdown','keydown','pagehide'])addEventListener(evt,restoreMini,true);
-  addEventListener('focusin',followMiniFocus,true);
   // Input is in fractional weeks. A wheel notch (about 100px on Windows) is
   // one week. macOS reports the same notch as a few px and a trackpad sends
   // a stream of small deltas, so the first event of a gesture, or a small
@@ -482,19 +471,19 @@
     return dir;
   }
   async function slide(main,dir,rows,swap,continuing=false,anchor) {
-    const stamp=epoch,root=document.documentElement;
+    const stamp=epoch;
     const m=measure(main,rows);
-    if(!root||!m)return swap();
+    if(!m)return swap();
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let layer;
     try{
-      markDates(m.grid,rows,null,dir,m);
+      markDates(m.grid,rows,m);
       const expected=m.days && !reduce ? forecast(m.days,anchor,dir) : null;
       const fast=()=>continuing || pending*dir>=.6;
       const staged=!reduce && !fast();
       layer=mask(m,dir,rows,expected,staged);
       overlay=layer;
-      root.setAttribute('data-ws-move','');
+      document.documentElement.setAttribute('data-ws-move','');
       const start=performance.now();
       // Keep immediate previews for bursts.
       const preview=dir*m.step*.46;
@@ -511,7 +500,7 @@
       for(let i=0;i<24;i++){
         if(stamp!==epoch || document.hidden)return false;
         finishSideways(main);
-        await new Promise(resolve=>requestAnimationFrame(resolve));
+        await nextFrame();
         if(stamp!==epoch||!enabled)return false;
         const n=measure(main,rows);
         if(!n)continue;
@@ -521,15 +510,15 @@
         if(stable>=1&&performance.now()-start>=(fast()?14:30)){
           // The new grid may still contain outgoing rows for a frame.
           // Color dates before cloning the new week when possible.
-          arrival=markDates(n.grid,rows,null,dir,n,expected);
+          arrival=markDates(n.grid,rows,n,expected);
           const stale=expected && n.days && !arrival;
           if(arrival || performance.now()-start>=(staged||stale?130:80))break;
         }
       }
-      if(!changed||!after||stamp!==epoch)return false;
+      if(!after||stamp!==epoch)return false;
       if(!reduce && (!staged || arrival)){
         const duration=staged?(fast()?62:96):(fast()?36:88);
-        layer.incoming(after,dir,arrival);
+        layer.incoming(after,arrival);
         const distance=-dir*m.step;
         const current=staged?'none':getComputedStyle(layer.strip).transform;
         const from=current==='none'?'translateY(0)':current;
@@ -547,19 +536,19 @@
         let painted=null;
         for(let i=0;i<3 && !document.hidden && !fast();i++){
           const live=measure(main,rows);
-          const ready=live && markDates(live.grid,rows,null,dir,live,expected);
+          const ready=live && markDates(live.grid,rows,live,expected);
           if(ready){
             updateRule(live);
             // A short-lived second grid can be painted on top of the
             // accessible one. It needs the same ink before the handoff.
-            for(const grid of main.querySelectorAll?.('[role=grid]')||[]){
+            for(const grid of main.querySelectorAll('[role=grid]')){
               if(grid!==live.grid && grid.offsetWidth>live.box.width*.65)
-                markDates(grid,rows,null,dir,{},expected);
+                markDates(grid,rows,null,expected);
             }
             if(painted===live.grid)break;
             painted=live.grid;
           }else painted=null;
-          await new Promise(resolve=>requestAnimationFrame(resolve));
+          await nextFrame();
           if(stamp!==epoch || overlay!==layer)return false;
         }
       }
@@ -599,25 +588,24 @@
     }
     if(!b || !b.isConnected)return hint('dateMissing');
     if(unsafe()||location.pathname!==src)return;
-    const rows=+(norm(document.title).match(/([234])\s*(?:週間?|weeks?)/i)?.[1]||4);
-    return slide(main,dir,rows,async ()=>{
-    if(unsafe()||location.pathname!==src||!b.isConnected)return false;
-    markMini(cal.grid);
-    b.click();
-    releaseWeekday();
-    for(let k=0;k<16;k++){
-      await delay(k===0?(continuing?8:16):32);
-      if(stamp!==epoch||unsafe())return;
-      if(!main.isConnected && location.pathname!==src)return true;
-      const next=start===null?null:firstDay(main);
-      if((start!==null && next===target)||(start===null && location.pathname!==src)){
-        message?.remove();
-        return true;
+    return slide(main,dir,weeks(),async ()=>{
+      if(unsafe()||location.pathname!==src||!b.isConnected)return false;
+      markMini(cal.grid);
+      b.click();
+      releaseWeekday();
+      for(let k=0;k<16;k++){
+        await delay(k===0?(continuing?8:16):32);
+        if(stamp!==epoch||unsafe())return;
+        if(!main.isConnected && location.pathname!==src)return true;
+        const next=start===null?null:firstDay(main);
+        if((start!==null && next===target)||(start===null && location.pathname!==src)){
+          message?.remove();
+          return true;
+        }
+        if(k>4 && location.pathname!==src)return true;
       }
-      if(k>4 && location.pathname!==src)return true;
-    }
-    hint('moveFailed');
-    return false;
+      hint('moveFailed');
+      return false;
     },continuing,start??r.date);
   }
   let lastStepTime=-Infinity,lastDirection=0;
@@ -629,7 +617,7 @@
     const stamp=epoch;
     try{
       do{
-        if(!main.isConnected)main=document.querySelector('main,[role=main]');
+        main=liveMain(main);
         if(!main||!route()||unsafe()||stamp!==epoch)break;
         const now=performance.now();
         const continuing=dir===lastDirection&&now-lastStepTime<185;
@@ -651,13 +639,13 @@
     if(!enabled)return;
     if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||dragging||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
     const node=e.target;
-    if(!(node instanceof Element)||node.closest(edit+','+block+',aside,.gcal-buffered-root'))return;
+    if(!(node instanceof Element)||node.closest(edit+','+block+',aside,[role=complementary],.gcal-buffered-root'))return;
     const over=overlay?.panel.contains(node);
-    const main=over?document.querySelector('main,[role=main]'):node.closest('main,[role=main]');
-    if(!main||!route()||unsafe()||node.closest('aside,[role=complementary]'))return;
+    const main=over?findMain():node.closest(MAIN);
+    if(!main||!route()||unsafe())return;
     for(let p=node;p&&p!==main&&!over;p=p.parentElement)
       if(p.scrollHeight>p.clientHeight+3 && /^(auto|scroll)$/.test(getComputedStyle(p).overflowY) && p.clientHeight<main.clientHeight*.8)return;
-    if(e.cancelable!==false)e.preventDefault();
+    if(e.cancelable)e.preventDefault();
     e.stopImmediatePropagation();
     const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?120:1);
     enqueue(dy,performance.now(),e.timeStamp);
@@ -670,7 +658,7 @@
     enabled=on;
     if(on){
       addEventListener('wheel',handleWheel,{capture:true,passive:false});
-      if(typeof MutationObserver!=='undefined')observeDates();
+      observeDates();
       return;
     }
     removeEventListener('wheel',handleWheel,true);
@@ -688,18 +676,16 @@
     updateRule(null);
     clearTones(document);
   }
-  if(typeof chrome!=='undefined' && chrome.storage?.local){
-    let revision=0;
-    const load=()=>{
-      const at=++revision;
-      chrome.storage.local.get({enabled:true}).then(result=>{
-        if(revision===at)setEnabled(result.enabled!==false);
-      }).catch(()=>{if(revision===at)setEnabled(false)});
-    };
-    chrome.storage.onChanged.addListener((changes,area)=>{
-      if(area==='local'&&changes.enabled)load();
-    });
-    addEventListener('pageshow',e=>{if(e.persisted)load()});
-    load();
-  }else setEnabled(true);
+  let revision=0;
+  function load(){
+    const at=++revision;
+    chrome.storage.local.get({enabled:true}).then(result=>{
+      if(revision===at)setEnabled(result.enabled!==false);
+    }).catch(()=>{if(revision===at)setEnabled(false)});
+  }
+  chrome.storage.onChanged.addListener((changes,area)=>{
+    if(area==='local'&&changes.enabled)load();
+  });
+  addEventListener('pageshow',e=>{if(e.persisted)load()});
+  load();
 })();
