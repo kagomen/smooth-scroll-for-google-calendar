@@ -9,16 +9,19 @@ Google カレンダーの4週間表示で1週間ずつ縦にスクロールで�
 ## 使用方法
 
 1. Google カレンダーの「設定」→「ビューの設定」でカスタムビューを「4週」に設定する
+
+   <img src="assets/usage-settings.png" width="600" alt="設定の「ビューの設定」にある「カスタムビューの設定」で「4 週」を選んだ画面">
+
 2. カレンダー右上で「4週」を選ぶ
 
-## 補足
+   <img src="assets/usage-view.png" width="600" alt="カレンダー右上のメニューで「4 週」を選ぶ画面">
+
+3. 拡張機能が ON になっていることを確認し、ページをリロードする
+
+### 補足
 
 - 左側のミニカレンダーを表示した状態でないと機能しません
 - ツールバーのアイコンをクリックすると有効・無効が切り替わります
-
-## リンク
-
-- [Chrome 拡張機能 - Smooth Scroll for Google Calendar]()
 
 ## プライバシーポリシー
 
@@ -36,5 +39,5 @@ Google カレンダーの4週間表示で1週間ずつ縦にスクロールで�
 
 ## お問い合わせ
 
-- 不具合の報告は [Issues](https://github.com/kagomen/smooth-scroll-for-google-calendar/issues) へお願いします
-- その他のお問い合わせは [Discussions](https://github.com/kagomen/smooth-scroll-for-google-calendar/discussions) へお願いします
+- 不具合の報告：[Issues](https://github.com/kagomen/smooth-scroll-for-google-calendar/issues)
+- その他のお問い合わせ：[Discussions](https://github.com/kagomen/smooth-scroll-for-google-calendar/discussions)
