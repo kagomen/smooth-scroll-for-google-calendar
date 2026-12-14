@@ -12,7 +12,7 @@ Google カレンダーの4週間表示で1週間ずつ縦にスクロールで�
 - ツールバーのアイコンをクリックすると有効・無効が切り替わります
 
 ## リンク
-- [Chrome 拡張機能 Smooth Scroll for Google Calendar]()
+- [Chrome 拡張機能 - Smooth Scroll for Google Calendar]()
 - [プライバシーポリシー](https://kagomen.github.io/smooth-scroll-for-google-calendar/)
 
 Scroll through Google Calendar’s four-week view one week at a time. Three weeks stay in view as you cross month boundaries. This is an independent Chrome extension, unaffiliated with Google.
