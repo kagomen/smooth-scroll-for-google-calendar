@@ -8,7 +8,7 @@ Google カレンダーの4週間表示で1週間ずつ縦にスクロールで�
 
 ## 使用方法
 
-1. Google カレンダーの「設定」→「ビューの設定」でカスタムビューを「4週」に設定する
+1. Google カレンダーの「[設定](https://calendar.google.com/calendar/u/0/r/settings)」→「ビューの設定」でカスタムビューを「4週」に設定する
 
    <img src="assets/usage-settings.png" width="600" alt="設定の「ビューの設定」にある「カスタムビューの設定」で「4 週」を選んだ画面">
 

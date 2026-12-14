@@ -8,7 +8,7 @@ A Chrome extension that lets you scroll Google Calendar's 4-week view vertically
 
 ## Usage
 
-1. In Google Calendar, go to Settings → View options and set the custom view to "4 weeks"
+1. In Google Calendar, go to [Settings](https://calendar.google.com/calendar/u/0/r/settings) → View options and set the custom view to "4 weeks"
 
    <img src="assets/usage-settings.png" width="600" alt="The custom view set to 4 weeks under View options in Settings">
 
