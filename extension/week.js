@@ -410,14 +410,14 @@
     document.body.append(panel);
     return {panel,strip,incoming};
   }
-  let pending=0, active=false, dragging=false, latest=0, overlay=null, epoch=0, quietTimer;
+  let pending=0, active=false, dragging=false, latest=0, overlay=null, epoch=0;
   const weeks=()=>+(norm(document.title).match(/([234])\s*(?:週間?|weeks?)/i)?.[1]||4);
   function clearLayer(){
     overlay?.panel.remove();overlay=null;
     document.documentElement?.removeAttribute('data-ws-move');
   }
   function abortMotion(){
-    ++epoch;pending=0;clearTimeout(quietTimer);clearLayer();
+    ++epoch;pending=0;clearLayer();
   }
   // Only the mini calendar used by a wheel step gets this styling. Let
   // Calendar keep its own selection, focus handling and month transition.
@@ -458,17 +458,25 @@
   },true);
   for(const evt of ['pointerdown','keydown','pagehide'])addEventListener(evt,restoreMini,true);
   addEventListener('focusin',followMiniFocus,true);
-  // Input is in fractional weeks. Keep small touchpad deltas until the user
-  // pauses. Repeated gestures can feed the next step while a step is running.
-  function enqueue(dy,now) {
-    if(now-latest>160 && !active)pending=0;
-    latest=now;
-    if(Math.sign(pending)!==Math.sign(dy))pending=0;
-    const tick=Math.abs(dy)>=75 ? Math.sign(dy)*Math.min(2,Math.round(Math.abs(dy)/100)) : dy/120;
-    pending=Math.max(-3,Math.min(3,pending+tick));
+  // Input is in fractional weeks. A wheel notch (about 100px on Windows) is
+  // one week. macOS reports the same notch as a few px and a trackpad sends
+  // a stream of small deltas, so the first event of a gesture, or a small
+  // event that arrives on its own, also counts as one week. The rest of a
+  // trackpad swipe then adds a week per 60px.
+  let heading=0, lastStamp=-Infinity;
+  function enqueue(dy,now,stamp=now) {
+    const dir=Math.sign(dy), size=Math.abs(dy), gap=stamp-lastStamp;
+    // Lifting the fingers can end a swipe with a few px the other way.
+    if(heading && dir!==heading && gap<=250 && size<8)return;
+    if((now-latest>160 && !active) || dir!==heading)pending=0;
+    latest=now;heading=dir;lastStamp=stamp;
+    let tick=size/60;
+    if(size>=75)tick=Math.min(2,Math.round(size/100));
+    else if(gap>160 || (gap>40 && size>=3.5))tick=1;
+    pending=Math.max(-3,Math.min(3,pending+dir*tick));
   }
-  function takeStep(quiet){
-    if(Math.abs(pending)<(quiet ? .25 : .65))return 0;
+  function takeStep(){
+    if(Math.abs(pending)<.65)return 0;
     const dir=Math.sign(pending);
     pending=dir*Math.max(0,Math.abs(pending)-1);
     return dir;
@@ -613,9 +621,9 @@
     },continuing,start??r.date);
   }
   let lastStepTime=-Infinity,lastDirection=0;
-  async function drain(main,quiet=false) {
+  async function drain(main) {
     if(!enabled||active||dragging||unsafe())return;
-    let dir=takeStep(quiet);
+    let dir=takeStep();
     if(!dir)return;
     active=true;
     const stamp=epoch;
@@ -628,7 +636,7 @@
         lastStepTime=now;
         lastDirection=dir;
         if(!await move(main,dir,continuing)||stamp!==epoch){pending=0;break;}
-        dir=takeStep(performance.now()-latest>115);
+        dir=takeStep();
       }while(dir && stamp===epoch && !dragging && !unsafe());
     }catch{
       pending=0;
@@ -652,10 +660,8 @@
     if(e.cancelable!==false)e.preventDefault();
     e.stopImmediatePropagation();
     const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?120:1);
-    enqueue(dy,performance.now());
+    enqueue(dy,performance.now(),e.timeStamp);
     void drain(main);
-    clearTimeout(quietTimer);
-    quietTimer=setTimeout(()=>void drain(main,true),85);
   }
 
   let enabled=false, observer=null;
